@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Paws & Care"
+version = "1.0.0"
+id = "artifacts/pet-service"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22246
+
+[services.development]
+run = "pnpm --filter @workspace/pet-service run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/pet-service", "run", "build" ]
+publicDir = "artifacts/pet-service/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22246"
+BASE_PATH = "/"
