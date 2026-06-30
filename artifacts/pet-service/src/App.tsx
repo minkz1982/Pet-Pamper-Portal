@@ -15,7 +15,9 @@ import {
   Wrench,
   DollarSign,
   Trash2,
-  Pencil
+  Pencil,
+  Users,
+  UserCheck
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -70,20 +72,28 @@ interface Transaction {
   currency: string;
 }
 
-const STAFF_NAMES = [
-  "Dr. Sarah Mitchell", 
-  "Dr. James Torres", 
-  "Groomer Alex Rivera", 
-  "Groomer Maria Santos"
+interface StaffMember {
+  id: string;
+  name: string;
+  role: "Doctor" | "Groomer";
+  available: boolean;
+}
+
+const DEFAULT_STAFF: StaffMember[] = [
+  { id: "staff-1", name: "Dr. Sarah Mitchell",  role: "Doctor",  available: true },
+  { id: "staff-2", name: "Dr. James Torres",    role: "Doctor",  available: true },
+  { id: "staff-3", name: "Groomer Alex Rivera", role: "Groomer", available: true },
+  { id: "staff-4", name: "Groomer Maria Santos",role: "Groomer", available: true },
 ];
 
 const TAX_RATE = 0.11;
 
-type Step = 1 | 2 | 3 | 4 | "5A" | "5A-Done" | "5B" | "5B-Done" | "admin";
+type Step = 1 | 2 | "2b" | 3 | 4 | "5A" | "5A-Done" | "5B" | "5B-Done" | "admin";
 
 export default function App() {
   // Config state
   const [services, setServices] = useState<ServiceItem[]>([]);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
   const [currency, setCurrency] = useState<Currency>(CURRENCIES[0]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
@@ -111,6 +121,14 @@ export default function App() {
     const savedTx = localStorage.getItem("pawscare_transactions");
     if (savedTx) {
       try { setTransactions(JSON.parse(savedTx)); } catch { setTransactions([]); }
+    }
+
+    const savedStaff = localStorage.getItem("pawscare_staff");
+    if (savedStaff) {
+      try { setStaff(JSON.parse(savedStaff)); } catch { setStaff(DEFAULT_STAFF); }
+    } else {
+      setStaff(DEFAULT_STAFF);
+      localStorage.setItem("pawscare_staff", JSON.stringify(DEFAULT_STAFF));
     }
   }, []);
 
@@ -160,6 +178,11 @@ export default function App() {
   const clearAllData = () => {
     setTransactions([]);
     localStorage.removeItem("pawscare_transactions");
+  };
+
+  const saveStaff = (newStaff: StaffMember[]) => {
+    setStaff(newStaff);
+    localStorage.setItem("pawscare_staff", JSON.stringify(newStaff));
   };
 
   const formatPrice = (amount: number, forceCurrency?: Currency) => {
@@ -236,14 +259,16 @@ export default function App() {
   };
 
   const startService = () => {
+    setStep("2b");
+  };
+
+  const confirmStaff = (name: string) => {
     const totalMins = calculateTotalMinutes();
-    // Compress time: 1 min -> 3 seconds
     const simulatedSeconds = totalMins * 3;
-    const timeToRun = Math.max(simulatedSeconds, 5); // At least 5 seconds so user sees it
-    
+    const timeToRun = Math.max(simulatedSeconds, 5);
     setInitialTime(timeToRun);
     setTimeLeft(timeToRun);
-    setAssignedStaff(STAFF_NAMES[Math.floor(Math.random() * STAFF_NAMES.length)]);
+    setAssignedStaff(name);
     setStep(3);
   };
 
@@ -325,6 +350,18 @@ export default function App() {
   // Admin panel
   const AdminPanel = () => {
     const [editingService, setEditingService] = useState<ServiceItem | null>(null);
+    const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
+
+    const handleStaffSave = (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      if (!editingStaff) return;
+      const isNew = !staff.find(s => s.id === editingStaff.id);
+      const newStaff = isNew
+        ? [...staff, editingStaff]
+        : staff.map(s => s.id === editingStaff.id ? editingStaff : s);
+      saveStaff(newStaff);
+      setEditingStaff(null);
+    };
     
     // Reports data
     const today = new Date().toISOString().split('T')[0];
@@ -387,10 +424,11 @@ export default function App() {
         </div>
 
         <Tabs defaultValue="services" className="flex-1 flex flex-col">
-          <TabsList className="grid w-full max-w-md grid-cols-3 mb-8">
-            <TabsTrigger value="services" data-testid="tab-services"><Wrench className="w-4 h-4 mr-2" />Services</TabsTrigger>
-            <TabsTrigger value="currency" data-testid="tab-currency"><DollarSign className="w-4 h-4 mr-2" />Currency</TabsTrigger>
-            <TabsTrigger value="reports" data-testid="tab-reports"><BarChart3 className="w-4 h-4 mr-2" />Reports</TabsTrigger>
+          <TabsList className="grid w-full max-w-xl grid-cols-4 mb-8">
+            <TabsTrigger value="services" data-testid="tab-services"><Wrench className="w-4 h-4 mr-1" />Services</TabsTrigger>
+            <TabsTrigger value="staff" data-testid="tab-staff"><Users className="w-4 h-4 mr-1" />Staff</TabsTrigger>
+            <TabsTrigger value="currency" data-testid="tab-currency"><DollarSign className="w-4 h-4 mr-1" />Currency</TabsTrigger>
+            <TabsTrigger value="reports" data-testid="tab-reports"><BarChart3 className="w-4 h-4 mr-1" />Reports</TabsTrigger>
           </TabsList>
 
           <TabsContent value="services" className="flex-1 overflow-auto">
@@ -577,6 +615,108 @@ export default function App() {
                     >
                       Save Service
                     </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="staff" className="flex-1 overflow-auto">
+            {!editingStaff ? (
+              <div className="space-y-6">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-2xl font-bold">Manage Staff</h3>
+                  <button
+                    data-testid="button-add-staff"
+                    onClick={() => setEditingStaff({ id: `staff-${Date.now()}`, name: "", role: "Doctor", available: true })}
+                    className="bg-primary text-white px-4 py-2 rounded-lg flex items-center hover:bg-primary/90 transition-colors"
+                  >
+                    <Plus className="w-4 h-4 mr-2" /> Add Staff Member
+                  </button>
+                </div>
+                <div className="bg-white rounded-xl border overflow-hidden">
+                  <table className="w-full text-left">
+                    <thead className="bg-gray-50 text-muted-foreground border-b">
+                      <tr>
+                        <th className="p-4 font-medium">Name</th>
+                        <th className="p-4 font-medium">Role</th>
+                        <th className="p-4 font-medium">Status</th>
+                        <th className="p-4 font-medium text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {staff.map(s => (
+                        <tr key={s.id} className="hover:bg-gray-50/50">
+                          <td className="p-4 font-medium">{s.name}</td>
+                          <td className="p-4">
+                            <span className={`text-xs px-2 py-1 rounded-full font-medium ${s.role === "Doctor" ? "bg-blue-100 text-blue-700" : "bg-purple-100 text-purple-700"}`}>
+                              {s.role}
+                            </span>
+                          </td>
+                          <td className="p-4">
+                            <button
+                              data-testid={`button-toggle-staff-${s.id}`}
+                              onClick={() => saveStaff(staff.map(x => x.id === s.id ? { ...x, available: !x.available } : x))}
+                              className={`text-xs px-3 py-1 rounded-full font-medium border transition-colors ${s.available ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100" : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"}`}
+                            >
+                              {s.available ? "Available" : "Unavailable"}
+                            </button>
+                          </td>
+                          <td className="p-4 text-right">
+                            <button
+                              data-testid={`button-edit-staff-${s.id}`}
+                              onClick={() => setEditingStaff({ ...s })}
+                              className="text-muted-foreground hover:text-primary p-2"
+                            ><Pencil className="w-4 h-4" /></button>
+                            <button
+                              data-testid={`button-delete-staff-${s.id}`}
+                              onClick={() => { if (confirm(`Remove ${s.name}?`)) saveStaff(staff.filter(x => x.id !== s.id)); }}
+                              className="text-muted-foreground hover:text-red-500 p-2 ml-1"
+                            ><Trash2 className="w-4 h-4" /></button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {staff.length === 0 && <div className="p-8 text-center text-muted-foreground">No staff found.</div>}
+                </div>
+              </div>
+            ) : (
+              <div className="bg-white p-6 rounded-xl border max-w-lg mx-auto shadow-sm">
+                <h3 className="text-xl font-bold mb-6">{staff.find(s => s.id === editingStaff.id) ? "Edit Staff Member" : "New Staff Member"}</h3>
+                <form onSubmit={handleStaffSave} className="space-y-6">
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Full Name</label>
+                    <input
+                      type="text" required
+                      data-testid="input-staff-name"
+                      value={editingStaff.name}
+                      onChange={e => setEditingStaff({ ...editingStaff, name: e.target.value })}
+                      placeholder="e.g. Dr. Jane Smith"
+                      className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Role</label>
+                    <div className="flex gap-4">
+                      {(["Doctor", "Groomer"] as const).map(role => (
+                        <label key={role} className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="role"
+                            data-testid={`radio-role-${role}`}
+                            checked={editingStaff.role === role}
+                            onChange={() => setEditingStaff({ ...editingStaff, role })}
+                            className="text-primary"
+                          />
+                          {role}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-3 border-t pt-6">
+                    <button type="button" data-testid="button-staff-cancel" onClick={() => setEditingStaff(null)} className="px-4 py-2 border rounded-lg hover:bg-gray-50 font-medium">Cancel</button>
+                    <button type="submit" data-testid="button-staff-save" className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 font-medium">Save</button>
                   </div>
                 </form>
               </div>
@@ -946,6 +1086,61 @@ export default function App() {
               >
                 Confirm & Start
               </button>
+            </div>
+          </motion.div>
+        )}
+
+        {step === "2b" && (
+          <motion.div
+            key="step2b"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="w-full max-w-4xl flex flex-col"
+          >
+            <div className="flex items-center justify-between mb-8 pb-6 border-b">
+              <button
+                data-testid="button-back-to-services"
+                onClick={() => setStep(2)}
+                className="flex items-center text-muted-foreground hover:text-foreground transition-colors p-2 -ml-2 rounded-lg hover:bg-gray-100"
+              >
+                <ArrowLeft className="w-6 h-6 mr-2" />
+                <span className="text-lg font-medium">Back</span>
+              </button>
+              <div className="flex items-center bg-primary/10 px-6 py-2 rounded-full">
+                <span className="text-primary font-semibold text-lg">Choose your staff member</span>
+              </div>
+            </div>
+
+            <div className="text-center mb-10">
+              <UserCheck className="w-12 h-12 text-primary mx-auto mb-4" />
+              <h2 className="text-3xl font-bold mb-3">Select a Doctor or Groomer</h2>
+              <p className="text-muted-foreground text-lg">Choose who you'd like to handle your pet's care.</p>
+            </div>
+
+            {staff.filter(s => s.available).length === 0 && (
+              <div className="text-center py-12 bg-white rounded-2xl border">
+                <p className="text-muted-foreground text-lg">No staff members available right now.</p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              {staff.filter(s => s.available).map(member => (
+                <button
+                  key={member.id}
+                  data-testid={`button-staff-${member.id}`}
+                  onClick={() => confirmStaff(member.name)}
+                  className="flex items-center gap-6 p-6 bg-white border-2 border-border hover:border-primary rounded-2xl text-left transition-all hover:shadow-lg group"
+                >
+                  <div className={`w-16 h-16 rounded-full flex items-center justify-center shrink-0 ${member.role === "Doctor" ? "bg-blue-100" : "bg-purple-100"}`}>
+                    <Users className={`w-8 h-8 ${member.role === "Doctor" ? "text-blue-600" : "text-purple-600"}`} />
+                  </div>
+                  <div>
+                    <div className="text-xl font-bold group-hover:text-primary transition-colors">{member.name}</div>
+                    <div className={`text-sm font-medium mt-1 ${member.role === "Doctor" ? "text-blue-600" : "text-purple-600"}`}>{member.role}</div>
+                  </div>
+                </button>
+              ))}
             </div>
           </motion.div>
         )}
