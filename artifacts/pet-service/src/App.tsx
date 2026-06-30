@@ -52,6 +52,7 @@ export default function App() {
   // Service selections
   const [selectedServices, setSelectedServices] = useState<Set<ServiceType>>(new Set());
   const [hotelNights, setHotelNights] = useState<number>(1);
+  const [surgeryNote, setSurgeryNote] = useState<string>("");
   
   // Derived state
   const [assignedStaff, setAssignedStaff] = useState<string>("");
@@ -141,6 +142,7 @@ export default function App() {
     setAnimal(null);
     setSelectedServices(new Set());
     setHotelNights(1);
+    setSurgeryNote("");
     setStep(1);
   };
 
@@ -163,11 +165,14 @@ export default function App() {
             const s = SERVICES.find(x => x.id === id)!;
             const itemPrice = id === "Pet Hotel" ? s.price * hotelNights : s.price;
             return (
-              <div key={id} className="flex justify-between items-center text-lg">
+              <div key={id} className="flex justify-between items-start text-lg gap-4">
                 <span className="text-muted-foreground">
                   {s.name} {id === "Pet Hotel" && `(x${hotelNights} nights)`}
+                  {id === "Surgery" && surgeryNote && (
+                    <span className="block text-sm text-muted-foreground/70 mt-0.5 italic">"{surgeryNote}"</span>
+                  )}
                 </span>
-                <span className="font-medium">${itemPrice.toFixed(2)}</span>
+                <span className="font-medium shrink-0">${itemPrice.toFixed(2)}</span>
               </div>
             );
           })}
@@ -328,6 +333,24 @@ export default function App() {
                       </div>
                     )}
 
+                    {selected && service.id === "Surgery" && (
+                      <div className="mt-3 p-4 bg-white border border-primary/20 rounded-xl shadow-sm">
+                        <label htmlFor="surgery-note" className="block font-medium text-foreground mb-2">
+                          Describe the surgery needed
+                        </label>
+                        <textarea
+                          id="surgery-note"
+                          data-testid="input-surgery-note"
+                          value={surgeryNote}
+                          onChange={(e) => setSurgeryNote(e.target.value)}
+                          onClick={(e) => e.stopPropagation()}
+                          placeholder="e.g. Spay, tumor removal, dental surgery..."
+                          rows={3}
+                          className="w-full border border-border rounded-lg px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        />
+                      </div>
+                    )}
+
                     {selected && service.id === "Pet Hotel" && (
                       <div className="mt-3 p-4 bg-white border border-primary/20 rounded-xl shadow-sm">
                         <div className="flex items-center justify-between">
@@ -426,6 +449,12 @@ export default function App() {
                     ))}
                   </div>
                 </div>
+                {selectedServices.has("Surgery") && surgeryNote && (
+                  <div className="mt-4 pt-4 border-t">
+                    <span className="text-sm text-muted-foreground uppercase tracking-wider font-semibold">Surgery Details</span>
+                    <p className="text-foreground mt-1 text-sm italic">"{surgeryNote}"</p>
+                  </div>
+                )}
               </div>
 
               <div className="text-6xl font-mono font-bold text-primary tabular-nums">
