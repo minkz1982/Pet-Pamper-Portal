@@ -868,7 +868,8 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-primary/20 flex flex-col items-center justify-center p-6 sm:p-12 font-sans relative overflow-hidden">
+    <div className="min-h-screen bg-background text-foreground selection:bg-primary/20 flex flex-col items-center p-6 sm:p-12 font-sans relative overflow-y-auto">
+      <div className="w-full flex flex-col items-center justify-center min-h-[calc(100vh-3rem)]">
       <AnimatePresence mode="wait">
         {step === 1 && (
           <motion.div
@@ -1334,6 +1335,7 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 }
