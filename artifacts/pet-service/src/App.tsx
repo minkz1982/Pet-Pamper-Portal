@@ -473,7 +473,7 @@ export default function App() {
                             {s.isSurgery && <span className="ml-2 text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full">Surgery</span>}
                           </td>
                           <td className="p-4">{formatPrice(s.price)}</td>
-                          <td className="p-4">{s.durationMins > 0 ? `\${s.durationMins}m` : '-'}</td>
+                          <td className="p-4">{s.durationMins > 0 ? `${s.durationMins}m` : '-'}</td>
                           <td className="p-4 flex gap-1 flex-wrap">
                             {s.availableFor.map(a => (
                               <span key={a} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded-full">{a}</span>
@@ -481,16 +481,16 @@ export default function App() {
                           </td>
                           <td className="p-4 text-right">
                             <button 
-                              data-testid={`button-edit-\${s.id}`}
+                              data-testid={`button-edit-${s.id}`}
                               onClick={() => setEditingService({...s})}
                               className="text-muted-foreground hover:text-primary p-2"
                             >
                               <Pencil className="w-4 h-4" />
                             </button>
                             <button 
-                              data-testid={`button-delete-\${s.id}`}
+                              data-testid={`button-delete-${s.id}`}
                               onClick={() => {
-                                if (confirm(`Are you sure you want to delete \${s.name}?`)) {
+                                if (confirm(`Are you sure you want to delete ${s.name}?`)) {
                                   saveServices(services.filter(x => x.id !== s.id));
                                 }
                               }}
@@ -559,7 +559,7 @@ export default function App() {
                           <label key={type} className="flex items-center gap-2 cursor-pointer">
                             <input 
                               type="checkbox"
-                              data-testid={`checkbox-available-\${type}`}
+                              data-testid={`checkbox-available-${type}`}
                               checked={isChecked}
                               onChange={(e) => {
                                 let newArr = [...editingService.availableFor];
@@ -730,9 +730,9 @@ export default function App() {
                 {CURRENCIES.map(c => (
                   <button
                     key={c.code}
-                    data-testid={`button-currency-\${c.code}`}
+                    data-testid={`button-currency-${c.code}`}
                     onClick={() => saveCurrency(c.code)}
-                    className={`p-4 rounded-xl border-2 text-left flex justify-between items-center transition-all \${
+                    className={`p-4 rounded-xl border-2 text-left flex justify-between items-center transition-all ${
                       currency.code === c.code ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/30'
                     }`}
                   >
@@ -823,13 +823,13 @@ export default function App() {
                                 <div className="flex flex-wrap gap-1">
                                   {tx.services.map((s, i) => (
                                     <span key={i} className="bg-gray-100 px-2 py-0.5 rounded text-xs">
-                                      {s.quantity > 1 ? `\${s.quantity}x ` : ''}{s.name}
+                                      {s.quantity > 1 ? `${s.quantity}x ` : ''}{s.name}
                                     </span>
                                   ))}
                                 </div>
                               </td>
                               <td className="p-4">
-                                <span className={`px-2 py-1 rounded text-xs font-medium \${
+                                <span className={`px-2 py-1 rounded text-xs font-medium ${
                                   tx.paymentMethod === 'online' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
                                 }`}>
                                   {tx.paymentMethod}
@@ -895,15 +895,15 @@ export default function App() {
               ].map((item) => (
                 <button
                   key={item.type}
-                  data-testid={`button-animal-\${item.type}`}
+                  data-testid={`button-animal-${item.type}`}
                   onClick={() => handleAnimalSelect(item.type)}
                   className={`relative overflow-hidden group flex flex-col items-center p-8 rounded-3xl border-2 transition-all duration-300
-                    \${animal === item.type 
+                    ${animal === item.type 
                       ? 'border-primary bg-primary/5 shadow-md shadow-primary/10' 
                       : 'border-border bg-white hover:border-primary/50 hover:bg-gray-50'}`}
                 >
-                  <item.icon className={`w-16 h-16 mb-4 transition-colors \${animal === item.type ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'}`} />
-                  <span className={`text-2xl font-semibold mb-2 \${animal === item.type ? 'text-primary' : ''}`}>{item.type}</span>
+                  <item.icon className={`w-16 h-16 mb-4 transition-colors ${animal === item.type ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'}`} />
+                  <span className={`text-2xl font-semibold mb-2 ${animal === item.type ? 'text-primary' : ''}`}>{item.type}</span>
                   <span className="text-sm text-muted-foreground">{item.desc}</span>
                   {animal === item.type && (
                     <div className="absolute top-4 right-4">
@@ -975,20 +975,20 @@ export default function App() {
                 return (
                   <div key={service.id} className="relative flex flex-col">
                     <button
-                      data-testid={`button-service-\${service.id}`}
+                      data-testid={`button-service-${service.id}`}
                       disabled={disabled}
                       onClick={() => handleServiceToggle(service.id)}
                       className={`w-full text-left p-6 rounded-2xl border-2 transition-all duration-200 flex flex-col h-full relative z-10
-                        \${disabled ? 'opacity-50 border-gray-100 bg-gray-50 cursor-not-allowed grayscale' : 
+                        ${disabled ? 'opacity-50 border-gray-100 bg-gray-50 cursor-not-allowed grayscale' : 
                           selected ? 'border-primary bg-primary/5' : 'border-border bg-white hover:border-primary/30'}
                       `}
                     >
                       <div className="flex justify-between items-start mb-4">
-                        <h3 className={`text-xl font-bold pr-2 \${selected ? 'text-primary' : 'text-foreground'}`}>
+                        <h3 className={`text-xl font-bold pr-2 ${selected ? 'text-primary' : 'text-foreground'}`}>
                           {service.name}
                         </h3>
                         <div className={`flex items-center justify-center w-8 h-8 rounded-full border-2 shrink-0
-                          \${selected ? 'border-primary bg-primary text-white' : 'border-gray-300'}`}>
+                          ${selected ? 'border-primary bg-primary text-white' : 'border-gray-300'}`}>
                           {selected && <CheckCircle2 className="w-5 h-5" />}
                         </div>
                       </div>
@@ -1017,11 +1017,11 @@ export default function App() {
 
                     {selected && service.isSurgery && (
                       <div className="mt-3 p-4 bg-white border border-primary/20 rounded-xl shadow-sm z-10 relative">
-                        <label htmlFor={`surgery-note-\${service.id}`} className="block font-medium text-foreground mb-2">
+                        <label htmlFor={`surgery-note-${service.id}`} className="block font-medium text-foreground mb-2">
                           Describe the surgery needed
                         </label>
                         <textarea
-                          id={`surgery-note-\${service.id}`}
+                          id={`surgery-note-${service.id}`}
                           data-testid="input-surgery-note"
                           value={surgeryNote}
                           onChange={(e) => setSurgeryNote(e.target.value)}
@@ -1081,7 +1081,7 @@ export default function App() {
                 disabled={selectedServices.size === 0}
                 onClick={startService}
                 className={`px-12 py-4 rounded-full text-xl font-bold transition-all
-                  \${selectedServices.size > 0 
+                  ${selectedServices.size > 0 
                     ? 'bg-primary text-white shadow-lg hover:bg-primary/90 hover:shadow-xl active:scale-95' 
                     : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
               >
@@ -1159,7 +1159,7 @@ export default function App() {
                 <motion.div 
                   className="h-full bg-primary"
                   initial={{ width: "0%" }}
-                  animate={{ width: `\${((initialTime - timeLeft) / initialTime) * 100}%` }}
+                  animate={{ width: `${((initialTime - timeLeft) / initialTime) * 100}%` }}
                   transition={{ ease: "linear", duration: 1 }}
                 />
               </div>
