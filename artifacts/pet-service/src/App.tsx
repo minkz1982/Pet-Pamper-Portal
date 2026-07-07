@@ -44,6 +44,7 @@ const DEFAULT_SERVICES: ServiceItem[] = [
   { id: "pet-hotel",      name: "Pet Hotel",             price: 40,  durationMins: 0,   availableFor: ["Mammals","Birds","Reptilians"], isPerNight: true },
   { id: "flea-tick",      name: "Flea & Tick Treatment", price: 35,  durationMins: 30,  availableFor: ["Mammals"] },
   { id: "shower-bath",    name: "Shower & Bath",         price: 28,  durationMins: 40,  availableFor: ["Mammals"] },
+  { id: "scabies",        name: "Scabies Treatment",     price: 45,  durationMins: 45,  availableFor: ["Mammals"] },
 ];
 
 interface Currency {
