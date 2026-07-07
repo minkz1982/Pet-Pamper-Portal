@@ -36,12 +36,14 @@ interface ServiceItem {
 }
 
 const DEFAULT_SERVICES: ServiceItem[] = [
-  { id: "cut-nails",     name: "Cut Nails",          price: 12,  durationMins: 20,  availableFor: ["Mammals","Birds","Reptilians"] },
-  { id: "trim-fur",      name: "Trim Fur",            price: 25,  durationMins: 45,  availableFor: ["Mammals"] },
-  { id: "clean-teeth",   name: "Clean Teeth",         price: 18,  durationMins: 30,  availableFor: ["Mammals"] },
-  { id: "doctor-appt",   name: "Doctor Appointment",  price: 50,  durationMins: 30,  availableFor: ["Mammals","Birds","Reptilians"] },
-  { id: "surgery",       name: "Surgery",             price: 250, durationMins: 120, availableFor: ["Mammals"], isSurgery: true },
-  { id: "pet-hotel",     name: "Pet Hotel",           price: 40,  durationMins: 0,   availableFor: ["Mammals","Birds","Reptilians"], isPerNight: true },
+  { id: "cut-nails",      name: "Cut Nails",            price: 12,  durationMins: 20,  availableFor: ["Mammals","Birds","Reptilians"] },
+  { id: "trim-fur",       name: "Trim Fur",              price: 25,  durationMins: 45,  availableFor: ["Mammals"] },
+  { id: "clean-teeth",    name: "Clean Teeth",           price: 18,  durationMins: 30,  availableFor: ["Mammals"] },
+  { id: "doctor-appt",    name: "Doctor Appointment",    price: 50,  durationMins: 30,  availableFor: ["Mammals","Birds","Reptilians"] },
+  { id: "surgery",        name: "Surgery",               price: 250, durationMins: 120, availableFor: ["Mammals"], isSurgery: true },
+  { id: "pet-hotel",      name: "Pet Hotel",             price: 40,  durationMins: 0,   availableFor: ["Mammals","Birds","Reptilians"], isPerNight: true },
+  { id: "flea-tick",      name: "Flea & Tick Treatment", price: 35,  durationMins: 30,  availableFor: ["Mammals"] },
+  { id: "shower-bath",    name: "Shower & Bath",         price: 28,  durationMins: 40,  availableFor: ["Mammals"] },
 ];
 
 interface Currency {
@@ -101,7 +103,13 @@ export default function App() {
   useEffect(() => {
     const savedServices = localStorage.getItem("pawscare_services");
     if (savedServices) {
-      try { setServices(JSON.parse(savedServices)); } catch { setServices(DEFAULT_SERVICES); }
+      try {
+        const parsed: ServiceItem[] = JSON.parse(savedServices);
+        const existingIds = new Set(parsed.map(s => s.id));
+        const merged = [...parsed, ...DEFAULT_SERVICES.filter(s => !existingIds.has(s.id))];
+        setServices(merged);
+        localStorage.setItem("pawscare_services", JSON.stringify(merged));
+      } catch { setServices(DEFAULT_SERVICES); }
     } else {
       setServices(DEFAULT_SERVICES);
       localStorage.setItem("pawscare_services", JSON.stringify(DEFAULT_SERVICES));
