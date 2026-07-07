@@ -1197,6 +1197,14 @@ export default function App() {
                 {Math.floor(timeLeft / 60).toString().padStart(2, '0')}:{(timeLeft % 60).toString().padStart(2, '0')}
               </div>
               <p className="text-sm text-muted-foreground mt-4">Simulated countdown</p>
+
+              <button
+                data-testid="button-skip-wait"
+                onClick={() => { setTimeLeft(0); setStep(4); }}
+                className="mt-6 text-sm text-muted-foreground hover:text-foreground underline cursor-pointer transition-colors"
+              >
+                Skip wait (demo only)
+              </button>
             </div>
           </motion.div>
         )}
@@ -1253,7 +1261,7 @@ export default function App() {
               <button 
                 data-testid="button-back-to-pay-choice"
                 onClick={() => setStep(4)} 
-                className="px-8 py-4 rounded-full text-lg font-medium border-2 hover:bg-gray-50 transition-colors"
+                className="px-8 py-4 rounded-full text-lg font-medium bg-white border-2 border-border hover:border-primary hover:text-primary cursor-pointer transition-colors"
               >
                 Go Back
               </button>
@@ -1283,7 +1291,7 @@ export default function App() {
               <button 
                 data-testid="button-back-to-pay-choice-cashier"
                 onClick={() => setStep(4)} 
-                className="px-8 py-4 rounded-full text-lg font-medium border-2 hover:bg-gray-50 transition-colors"
+                className="px-8 py-4 rounded-full text-lg font-medium bg-white border-2 border-border hover:border-primary hover:text-primary cursor-pointer transition-colors"
               >
                 Go Back
               </button>
