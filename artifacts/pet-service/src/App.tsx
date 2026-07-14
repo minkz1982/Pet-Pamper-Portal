@@ -17,7 +17,11 @@ import {
   Trash2,
   Pencil,
   Users,
-  UserCheck
+  UserCheck,
+  TrendingUp,
+  CalendarDays,
+  Receipt,
+  X
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -73,6 +77,8 @@ interface Transaction {
   total: number;
   paymentMethod: "online" | "cashier";
   currency: string;
+  assignedStaff?: string;
+  animalType?: string;
 }
 
 interface StaffMember {
@@ -91,7 +97,7 @@ const DEFAULT_STAFF: StaffMember[] = [
 
 const TAX_RATE = 0.11;
 
-type Step = 1 | 2 | "2b" | 3 | 4 | "5A" | "5A-Done" | "5B" | "5B-Done" | "admin";
+type Step = 1 | 2 | "2b" | 3 | 4 | "5A" | "5A-Done" | "5B" | "5B-Done" | "admin" | "cashier";
 
 export default function App() {
   // Config state
@@ -176,7 +182,9 @@ export default function App() {
       tax,
       total,
       paymentMethod,
-      currency: currency.code
+      currency: currency.code,
+      assignedStaff: assignedStaff || undefined,
+      animalType: animal || undefined,
     };
 
     const newTx = [...transactions, tx];
@@ -357,6 +365,223 @@ export default function App() {
   };
 
   // Admin panel
+  const CashierPanel = () => {
+    const [period, setPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
+
+    const now = new Date();
+    const todayStr = now.toISOString().split("T")[0];
+    const weekStart = new Date(now); weekStart.setDate(now.getDate() - now.getDay());
+    const monthStr = todayStr.substring(0, 7);
+
+    const filtered = transactions.filter(tx => {
+      const d = new Date(tx.timestamp);
+      if (period === "daily") return tx.timestamp.startsWith(todayStr);
+      if (period === "weekly") return d >= weekStart;
+      return tx.timestamp.startsWith(monthStr);
+    });
+
+    const totalProfit = filtered.reduce((s, tx) => s + tx.total, 0);
+    const totalSubtotal = filtered.reduce((s, tx) => s + tx.subtotal, 0);
+    const totalTax = filtered.reduce((s, tx) => s + tx.tax, 0);
+
+    const serviceCount: Record<string, { name: string; count: number; revenue: number }> = {};
+    filtered.forEach(tx => {
+      tx.services.forEach(s => {
+        if (!serviceCount[s.id]) serviceCount[s.id] = { name: s.name, count: 0, revenue: 0 };
+        serviceCount[s.id].count += s.quantity;
+        serviceCount[s.id].revenue += s.price * s.quantity;
+      });
+    });
+    const topServices = Object.values(serviceCount).sort((a, b) => b.count - a.count);
+
+    const staffCount: Record<string, { name: string; count: number; revenue: number }> = {};
+    filtered.forEach(tx => {
+      const name = tx.assignedStaff || "Unknown";
+      if (!staffCount[name]) staffCount[name] = { name, count: 0, revenue: 0 };
+      staffCount[name].count += 1;
+      staffCount[name].revenue += tx.total;
+    });
+    const topStaff = Object.values(staffCount).sort((a, b) => b.count - a.count);
+
+    const periodLabel = period === "daily" ? "Today" : period === "weekly" ? "This Week" : "This Month";
+
+    return (
+      <div className="w-full h-full bg-background absolute inset-0 z-50 flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-8 py-5 border-b bg-white shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center">
+              <Receipt className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold">Cashier Dashboard</h1>
+              <p className="text-sm text-muted-foreground">Operator view — transaction reports</p>
+            </div>
+          </div>
+          <button
+            onClick={() => setStep(1)}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg border hover:bg-gray-50 text-sm font-medium transition-colors"
+          >
+            <X className="w-4 h-4" /> Close
+          </button>
+        </div>
+
+        {/* Period tabs */}
+        <div className="px-8 pt-6 shrink-0">
+          <div className="inline-flex bg-gray-100 p-1 rounded-xl gap-1">
+            {(["daily","weekly","monthly"] as const).map(p => (
+              <button
+                key={p}
+                onClick={() => setPeriod(p)}
+                className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all capitalize ${period === p ? "bg-white shadow text-primary" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {p === "daily" ? "Daily" : p === "weekly" ? "Weekly" : "Monthly"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-8 py-6 space-y-8">
+          {/* KPI row */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: "Visitors", value: filtered.length, icon: Users, color: "bg-blue-50 text-blue-600" },
+              { label: "Completed", value: filtered.length, icon: CheckCircle2, color: "bg-green-50 text-green-600" },
+              { label: "Revenue", value: formatPrice(totalSubtotal), icon: TrendingUp, color: "bg-primary/5 text-primary" },
+              { label: "Total (incl. tax)", value: formatPrice(totalProfit), icon: DollarSign, color: "bg-amber-50 text-amber-600" },
+            ].map(card => (
+              <div key={card.label} className="bg-white rounded-2xl border p-5 flex flex-col gap-3">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${card.color}`}>
+                  <card.icon className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-2xl font-bold">{card.value}</div>
+                  <div className="text-sm text-muted-foreground">{card.label} — {periodLabel}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Tax breakdown */}
+          <div className="bg-white rounded-2xl border p-6">
+            <h3 className="font-semibold text-lg mb-4 flex items-center gap-2"><CalendarDays className="w-5 h-5 text-primary" /> Profit Breakdown — {periodLabel}</h3>
+            <div className="grid grid-cols-3 gap-4 text-center">
+              <div className="bg-gray-50 rounded-xl p-4">
+                <div className="text-xl font-bold">{formatPrice(totalSubtotal)}</div>
+                <div className="text-sm text-muted-foreground mt-1">Subtotal</div>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4">
+                <div className="text-xl font-bold">{formatPrice(totalTax)}</div>
+                <div className="text-sm text-muted-foreground mt-1">Tax (11%)</div>
+              </div>
+              <div className="bg-primary/5 rounded-xl p-4 border border-primary/20">
+                <div className="text-xl font-bold text-primary">{formatPrice(totalProfit)}</div>
+                <div className="text-sm text-muted-foreground mt-1">Net Total</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Services breakdown */}
+            <div className="bg-white rounded-2xl border p-6">
+              <h3 className="font-semibold text-lg mb-4 flex items-center gap-2"><Wrench className="w-5 h-5 text-primary" /> Services Picked</h3>
+              {topServices.length === 0 ? (
+                <p className="text-muted-foreground text-sm">No data for this period.</p>
+              ) : (
+                <div className="space-y-3">
+                  {topServices.map(s => (
+                    <div key={s.name} className="flex items-center justify-between">
+                      <div>
+                        <div className="font-medium">{s.name}</div>
+                        <div className="text-sm text-muted-foreground">{s.count}× picked</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-semibold text-primary">{formatPrice(s.revenue)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Staff breakdown */}
+            <div className="bg-white rounded-2xl border p-6">
+              <h3 className="font-semibold text-lg mb-4 flex items-center gap-2"><Users className="w-5 h-5 text-primary" /> Doctor / Groomer Picked</h3>
+              {topStaff.length === 0 ? (
+                <p className="text-muted-foreground text-sm">No data for this period.</p>
+              ) : (
+                <div className="space-y-3">
+                  {topStaff.map(s => (
+                    <div key={s.name} className="flex items-center justify-between">
+                      <div>
+                        <div className="font-medium">{s.name}</div>
+                        <div className="text-sm text-muted-foreground">{s.count} visit{s.count !== 1 ? "s" : ""}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-semibold text-primary">{formatPrice(s.revenue)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Transaction log */}
+          <div className="bg-white rounded-2xl border overflow-hidden">
+            <div className="px-6 py-4 border-b">
+              <h3 className="font-semibold text-lg flex items-center gap-2"><BarChart3 className="w-5 h-5 text-primary" /> Transaction Log — {periodLabel}</h3>
+            </div>
+            {filtered.length === 0 ? (
+              <div className="p-8 text-center text-muted-foreground">No transactions in this period.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-gray-50 text-muted-foreground border-b">
+                    <tr>
+                      <th className="px-5 py-3 font-medium">Time</th>
+                      <th className="px-5 py-3 font-medium">Animal</th>
+                      <th className="px-5 py-3 font-medium">Services</th>
+                      <th className="px-5 py-3 font-medium">Staff</th>
+                      <th className="px-5 py-3 font-medium">Payment</th>
+                      <th className="px-5 py-3 font-medium text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {[...filtered].reverse().map(tx => (
+                      <tr key={tx.id} className="hover:bg-gray-50/50">
+                        <td className="px-5 py-3 text-muted-foreground whitespace-nowrap">
+                          {new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(tx.timestamp))}
+                        </td>
+                        <td className="px-5 py-3">{tx.animalType || "—"}</td>
+                        <td className="px-5 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {tx.services.map(s => (
+                              <span key={s.id} className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded-full font-medium">
+                                {s.quantity > 1 ? `${s.quantity}× ` : ""}{s.name}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-5 py-3 whitespace-nowrap">{tx.assignedStaff || "—"}</td>
+                        <td className="px-5 py-3">
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${tx.paymentMethod === "online" ? "bg-blue-100 text-blue-700" : "bg-yellow-100 text-yellow-700"}`}>
+                            {tx.paymentMethod === "online" ? "Online" : "Cashier"}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3 text-right font-semibold">{formatPrice(tx.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const AdminPanel = () => {
     const [editingService, setEditingService] = useState<ServiceItem | null>(null);
     const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
@@ -937,6 +1162,17 @@ export default function App() {
               )}
             </div>
             
+            {/* Cashier button bottom left */}
+            <button
+              data-testid="button-open-cashier"
+              onClick={() => setStep("cashier")}
+              className="absolute bottom-6 left-6 flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-500 hover:text-primary hover:bg-primary/5 rounded-xl border border-transparent hover:border-primary/20 transition-all z-50"
+              title="Cashier Dashboard"
+            >
+              <Receipt className="w-5 h-5" />
+              <span>Cashier</span>
+            </button>
+
             {/* Admin button bottom right */}
             <button
               data-testid="button-open-admin"
@@ -1341,6 +1577,12 @@ export default function App() {
         {step === "admin" && (
           <motion.div key="admin" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full h-full max-h-screen overflow-y-auto bg-background absolute inset-0 z-50 p-6">
             <AdminPanel />
+          </motion.div>
+        )}
+
+        {step === "cashier" && (
+          <motion.div key="cashier" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full h-full bg-background absolute inset-0 z-50">
+            <CashierPanel />
           </motion.div>
         )}
       </AnimatePresence>
