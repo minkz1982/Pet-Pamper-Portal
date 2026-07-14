@@ -21,7 +21,11 @@ import {
   TrendingUp,
   CalendarDays,
   Receipt,
-  X
+  X,
+  Eye,
+  EyeOff,
+  Lock,
+  LogIn
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -97,7 +101,7 @@ const DEFAULT_STAFF: StaffMember[] = [
 
 const TAX_RATE = 0.11;
 
-type Step = 1 | 2 | "2b" | 3 | 4 | "5A" | "5A-Done" | "5B" | "5B-Done" | "admin" | "cashier";
+type Step = 1 | 2 | "2b" | 3 | 4 | "5A" | "5A-Done" | "5B" | "5B-Done" | "admin" | "cashier" | "cashier-login";
 
 export default function App() {
   // Config state
@@ -105,6 +109,8 @@ export default function App() {
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [currency, setCurrency] = useState<Currency>(CURRENCIES[0]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [taxRate, setTaxRate] = useState<number>(TAX_RATE);
+  const [cashierCreds, setCashierCreds] = useState<{ username: string; password: string }>({ username: "cashier", password: "1234" });
 
   // Initialize config
   useEffect(() => {
@@ -145,6 +151,12 @@ export default function App() {
       setStaff(DEFAULT_STAFF);
       localStorage.setItem("pawscare_staff", JSON.stringify(DEFAULT_STAFF));
     }
+
+    const savedTax = localStorage.getItem("pawscare_tax_rate");
+    if (savedTax) { try { setTaxRate(parseFloat(savedTax)); } catch {} }
+
+    const savedCreds = localStorage.getItem("pawscare_cashier_creds");
+    if (savedCreds) { try { setCashierCreds(JSON.parse(savedCreds)); } catch {} }
   }, []);
 
   const saveServices = (newServices: ServiceItem[]) => {
@@ -160,7 +172,7 @@ export default function App() {
 
   const saveTransaction = (paymentMethod: "online" | "cashier") => {
     const subtotal = calculateSubtotal();
-    const tax = subtotal * TAX_RATE;
+    const tax = subtotal * taxRate;
     const total = subtotal + tax;
 
     const txServices = Array.from(selectedServices).map(id => {
@@ -304,6 +316,7 @@ export default function App() {
       }, 1000);
       return () => clearInterval(timerId);
     }
+    return undefined;
   }, [step, timeLeft]);
 
   const resetAll = () => {
@@ -317,7 +330,7 @@ export default function App() {
   // Shared bill details component
   const BillDetails = () => {
     const subtotal = calculateSubtotal();
-    const tax = subtotal * TAX_RATE;
+    const tax = subtotal * taxRate;
     const total = subtotal + tax;
     const dateStr = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }).format(new Date());
 
@@ -364,9 +377,114 @@ export default function App() {
     );
   };
 
-  // Admin panel
+  const CashierLoginScreen = () => {
+    const [username, setUsername] = useState("");
+    const [password, setPassword] = useState("");
+    const [showPw, setShowPw] = useState(false);
+    const [error, setError] = useState("");
+    const [shaking, setShaking] = useState(false);
+
+    const handleLogin = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (username === cashierCreds.username && password === cashierCreds.password) {
+        setError("");
+        setStep("cashier");
+      } else {
+        setError("Incorrect username or password.");
+        setShaking(true);
+        setTimeout(() => setShaking(false), 500);
+      }
+    };
+
+    return (
+      <div className="flex flex-col items-center justify-center w-full h-full bg-gradient-to-br from-gray-50 to-gray-100 px-4">
+        <motion.div
+          animate={shaking ? { x: [0, -8, 8, -8, 8, 0] } : { x: 0 }}
+          transition={{ duration: 0.4 }}
+          className="w-full max-w-sm"
+        >
+          <div className="bg-white rounded-2xl shadow-lg border p-8">
+            <div className="flex flex-col items-center mb-8">
+              <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
+                <Lock className="w-7 h-7 text-primary" />
+              </div>
+              <h1 className="text-2xl font-bold">Cashier Login</h1>
+              <p className="text-sm text-muted-foreground mt-1">Enter your credentials to continue</p>
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="text-sm font-medium block mb-1.5">Username</label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={username}
+                  onChange={e => setUsername(e.target.value)}
+                  placeholder="Enter username"
+                  className="w-full border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium block mb-1.5">Password</label>
+                <div className="relative">
+                  <input
+                    type={showPw ? "text" : "password"}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="w-full border rounded-xl px-4 py-2.5 pr-11 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw(v => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <p className="text-sm text-red-500 font-medium flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" />
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="w-full bg-primary text-white py-2.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors mt-2"
+              >
+                <LogIn className="w-4 h-4" /> Sign In
+              </button>
+            </form>
+          </div>
+        </motion.div>
+
+        <button
+          onClick={() => setStep(1)}
+          className="mt-6 text-sm text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Back to home
+        </button>
+      </div>
+    );
+  };
+
   const CashierPanel = () => {
+    const [tab, setTab] = useState<"reports" | "master-service" | "master-value">("reports");
     const [period, setPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
+    const [editPrices, setEditPrices] = useState<Record<string, string>>(() => {
+      const init: Record<string, string> = {};
+      services.forEach(s => { init[s.id] = String(s.price); });
+      return init;
+    });
+    const [editTax, setEditTax] = useState<string>((taxRate * 100).toFixed(1));
+    const [editUsername, setEditUsername] = useState<string>(cashierCreds.username);
+    const [editPassword, setEditPassword] = useState<string>(cashierCreds.password);
+    const [showPassword, setShowPassword] = useState(false);
+    const [priceSaved, setPriceSaved] = useState(false);
+    const [valueSaved, setValueSaved] = useState(false);
 
     const now = new Date();
     const todayStr = now.toISOString().split("T")[0];
@@ -402,8 +520,37 @@ export default function App() {
       staffCount[name].revenue += tx.total;
     });
     const topStaff = Object.values(staffCount).sort((a, b) => b.count - a.count);
-
     const periodLabel = period === "daily" ? "Today" : period === "weekly" ? "This Week" : "This Month";
+
+    const saveServicePrices = () => {
+      const updated = services.map(s => ({
+        ...s,
+        price: parseFloat(editPrices[s.id] ?? String(s.price)) || s.price,
+      }));
+      setServices(updated);
+      localStorage.setItem("pawscare_services", JSON.stringify(updated));
+      setPriceSaved(true);
+      setTimeout(() => setPriceSaved(false), 2000);
+    };
+
+    const saveMasterValue = () => {
+      const newTaxFloat = parseFloat(editTax) / 100;
+      if (!isNaN(newTaxFloat) && newTaxFloat >= 0) {
+        setTaxRate(newTaxFloat);
+        localStorage.setItem("pawscare_tax_rate", String(newTaxFloat));
+      }
+      const newCreds = { username: editUsername.trim() || cashierCreds.username, password: editPassword || cashierCreds.password };
+      setCashierCreds(newCreds);
+      localStorage.setItem("pawscare_cashier_creds", JSON.stringify(newCreds));
+      setValueSaved(true);
+      setTimeout(() => setValueSaved(false), 2000);
+    };
+
+    const TABS = [
+      { id: "reports", label: "Reports", icon: BarChart3 },
+      { id: "master-service", label: "Master Service", icon: Wrench },
+      { id: "master-value", label: "Master Value", icon: Settings },
+    ] as const;
 
     return (
       <div className="w-full h-full bg-background absolute inset-0 z-50 flex flex-col overflow-hidden">
@@ -415,7 +562,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-xl font-bold">Cashier Dashboard</h1>
-              <p className="text-sm text-muted-foreground">Operator view — transaction reports</p>
+              <p className="text-sm text-muted-foreground">Operator view</p>
             </div>
           </div>
           <button
@@ -426,158 +573,281 @@ export default function App() {
           </button>
         </div>
 
-        {/* Period tabs */}
-        <div className="px-8 pt-6 shrink-0">
-          <div className="inline-flex bg-gray-100 p-1 rounded-xl gap-1">
-            {(["daily","weekly","monthly"] as const).map(p => (
+        {/* Tab bar */}
+        <div className="px-8 bg-white border-b shrink-0">
+          <div className="flex">
+            {TABS.map(t => (
               <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all capitalize ${period === p ? "bg-white shadow text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`flex items-center gap-2 px-5 py-4 text-sm font-semibold border-b-2 transition-all ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
               >
-                {p === "daily" ? "Daily" : p === "weekly" ? "Weekly" : "Monthly"}
+                <t.icon className="w-4 h-4" />
+                {t.label}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-8 py-6 space-y-8">
-          {/* KPI row */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              { label: "Visitors", value: filtered.length, icon: Users, color: "bg-blue-50 text-blue-600" },
-              { label: "Completed", value: filtered.length, icon: CheckCircle2, color: "bg-green-50 text-green-600" },
-              { label: "Revenue", value: formatPrice(totalSubtotal), icon: TrendingUp, color: "bg-primary/5 text-primary" },
-              { label: "Total (incl. tax)", value: formatPrice(totalProfit), icon: DollarSign, color: "bg-amber-50 text-amber-600" },
-            ].map(card => (
-              <div key={card.label} className="bg-white rounded-2xl border p-5 flex flex-col gap-3">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${card.color}`}>
-                  <card.icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="text-2xl font-bold">{card.value}</div>
-                  <div className="text-sm text-muted-foreground">{card.label} — {periodLabel}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Tax breakdown */}
-          <div className="bg-white rounded-2xl border p-6">
-            <h3 className="font-semibold text-lg mb-4 flex items-center gap-2"><CalendarDays className="w-5 h-5 text-primary" /> Profit Breakdown — {periodLabel}</h3>
-            <div className="grid grid-cols-3 gap-4 text-center">
-              <div className="bg-gray-50 rounded-xl p-4">
-                <div className="text-xl font-bold">{formatPrice(totalSubtotal)}</div>
-                <div className="text-sm text-muted-foreground mt-1">Subtotal</div>
-              </div>
-              <div className="bg-gray-50 rounded-xl p-4">
-                <div className="text-xl font-bold">{formatPrice(totalTax)}</div>
-                <div className="text-sm text-muted-foreground mt-1">Tax (11%)</div>
-              </div>
-              <div className="bg-primary/5 rounded-xl p-4 border border-primary/20">
-                <div className="text-xl font-bold text-primary">{formatPrice(totalProfit)}</div>
-                <div className="text-sm text-muted-foreground mt-1">Net Total</div>
+        {/* Reports tab */}
+        {tab === "reports" && (
+          <div className="flex-1 overflow-y-auto flex flex-col">
+            <div className="px-8 pt-6 shrink-0">
+              <div className="inline-flex bg-gray-100 p-1 rounded-xl gap-1">
+                {(["daily","weekly","monthly"] as const).map(p => (
+                  <button
+                    key={p}
+                    onClick={() => setPeriod(p)}
+                    className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${period === p ? "bg-white shadow text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {p === "daily" ? "Daily" : p === "weekly" ? "Weekly" : "Monthly"}
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Services breakdown */}
-            <div className="bg-white rounded-2xl border p-6">
-              <h3 className="font-semibold text-lg mb-4 flex items-center gap-2"><Wrench className="w-5 h-5 text-primary" /> Services Picked</h3>
-              {topServices.length === 0 ? (
-                <p className="text-muted-foreground text-sm">No data for this period.</p>
-              ) : (
-                <div className="space-y-3">
-                  {topServices.map(s => (
-                    <div key={s.name} className="flex items-center justify-between">
-                      <div>
-                        <div className="font-medium">{s.name}</div>
-                        <div className="text-sm text-muted-foreground">{s.count}× picked</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-semibold text-primary">{formatPrice(s.revenue)}</div>
-                      </div>
+            <div className="flex-1 overflow-y-auto px-8 py-6 space-y-8">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  { label: "Visitors", value: filtered.length, icon: Users, color: "bg-blue-50 text-blue-600" },
+                  { label: "Completed", value: filtered.length, icon: CheckCircle2, color: "bg-green-50 text-green-600" },
+                  { label: "Revenue", value: formatPrice(totalSubtotal), icon: TrendingUp, color: "bg-primary/5 text-primary" },
+                  { label: "Total (incl. tax)", value: formatPrice(totalProfit), icon: DollarSign, color: "bg-amber-50 text-amber-600" },
+                ].map(card => (
+                  <div key={card.label} className="bg-white rounded-2xl border p-5 flex flex-col gap-3">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${card.color}`}>
+                      <card.icon className="w-5 h-5" />
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Staff breakdown */}
-            <div className="bg-white rounded-2xl border p-6">
-              <h3 className="font-semibold text-lg mb-4 flex items-center gap-2"><Users className="w-5 h-5 text-primary" /> Doctor / Groomer Picked</h3>
-              {topStaff.length === 0 ? (
-                <p className="text-muted-foreground text-sm">No data for this period.</p>
-              ) : (
-                <div className="space-y-3">
-                  {topStaff.map(s => (
-                    <div key={s.name} className="flex items-center justify-between">
-                      <div>
-                        <div className="font-medium">{s.name}</div>
-                        <div className="text-sm text-muted-foreground">{s.count} visit{s.count !== 1 ? "s" : ""}</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-semibold text-primary">{formatPrice(s.revenue)}</div>
-                      </div>
+                    <div>
+                      <div className="text-2xl font-bold">{card.value}</div>
+                      <div className="text-sm text-muted-foreground">{card.label} — {periodLabel}</div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+                  </div>
+                ))}
+              </div>
 
-          {/* Transaction log */}
-          <div className="bg-white rounded-2xl border overflow-hidden">
-            <div className="px-6 py-4 border-b">
-              <h3 className="font-semibold text-lg flex items-center gap-2"><BarChart3 className="w-5 h-5 text-primary" /> Transaction Log — {periodLabel}</h3>
-            </div>
-            {filtered.length === 0 ? (
-              <div className="p-8 text-center text-muted-foreground">No transactions in this period.</div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-gray-50 text-muted-foreground border-b">
-                    <tr>
-                      <th className="px-5 py-3 font-medium">Time</th>
-                      <th className="px-5 py-3 font-medium">Animal</th>
-                      <th className="px-5 py-3 font-medium">Services</th>
-                      <th className="px-5 py-3 font-medium">Staff</th>
-                      <th className="px-5 py-3 font-medium">Payment</th>
-                      <th className="px-5 py-3 font-medium text-right">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {[...filtered].reverse().map(tx => (
-                      <tr key={tx.id} className="hover:bg-gray-50/50">
-                        <td className="px-5 py-3 text-muted-foreground whitespace-nowrap">
-                          {new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(tx.timestamp))}
-                        </td>
-                        <td className="px-5 py-3">{tx.animalType || "—"}</td>
-                        <td className="px-5 py-3">
-                          <div className="flex flex-wrap gap-1">
-                            {tx.services.map(s => (
-                              <span key={s.id} className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded-full font-medium">
-                                {s.quantity > 1 ? `${s.quantity}× ` : ""}{s.name}
-                              </span>
-                            ))}
+              <div className="bg-white rounded-2xl border p-6">
+                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2"><CalendarDays className="w-5 h-5 text-primary" /> Profit Breakdown — {periodLabel}</h3>
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div className="bg-gray-50 rounded-xl p-4">
+                    <div className="text-xl font-bold">{formatPrice(totalSubtotal)}</div>
+                    <div className="text-sm text-muted-foreground mt-1">Subtotal</div>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-4">
+                    <div className="text-xl font-bold">{formatPrice(totalTax)}</div>
+                    <div className="text-sm text-muted-foreground mt-1">Tax ({(taxRate * 100).toFixed(1)}%)</div>
+                  </div>
+                  <div className="bg-primary/5 rounded-xl p-4 border border-primary/20">
+                    <div className="text-xl font-bold text-primary">{formatPrice(totalProfit)}</div>
+                    <div className="text-sm text-muted-foreground mt-1">Net Total</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-2xl border p-6">
+                  <h3 className="font-semibold text-lg mb-4 flex items-center gap-2"><Wrench className="w-5 h-5 text-primary" /> Services Picked</h3>
+                  {topServices.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">No data for this period.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {topServices.map(s => (
+                        <div key={s.name} className="flex items-center justify-between">
+                          <div>
+                            <div className="font-medium">{s.name}</div>
+                            <div className="text-sm text-muted-foreground">{s.count}× picked</div>
                           </div>
-                        </td>
-                        <td className="px-5 py-3 whitespace-nowrap">{tx.assignedStaff || "—"}</td>
-                        <td className="px-5 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${tx.paymentMethod === "online" ? "bg-blue-100 text-blue-700" : "bg-yellow-100 text-yellow-700"}`}>
-                            {tx.paymentMethod === "online" ? "Online" : "Cashier"}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-right font-semibold">{formatPrice(tx.total)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          <div className="font-semibold text-primary">{formatPrice(s.revenue)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="bg-white rounded-2xl border p-6">
+                  <h3 className="font-semibold text-lg mb-4 flex items-center gap-2"><Users className="w-5 h-5 text-primary" /> Doctor / Groomer Picked</h3>
+                  {topStaff.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">No data for this period.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {topStaff.map(s => (
+                        <div key={s.name} className="flex items-center justify-between">
+                          <div>
+                            <div className="font-medium">{s.name}</div>
+                            <div className="text-sm text-muted-foreground">{s.count} visit{s.count !== 1 ? "s" : ""}</div>
+                          </div>
+                          <div className="font-semibold text-primary">{formatPrice(s.revenue)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
+
+              <div className="bg-white rounded-2xl border overflow-hidden">
+                <div className="px-6 py-4 border-b">
+                  <h3 className="font-semibold text-lg flex items-center gap-2"><BarChart3 className="w-5 h-5 text-primary" /> Transaction Log — {periodLabel}</h3>
+                </div>
+                {filtered.length === 0 ? (
+                  <div className="p-8 text-center text-muted-foreground">No transactions in this period.</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-gray-50 text-muted-foreground border-b">
+                        <tr>
+                          <th className="px-5 py-3 font-medium">Time</th>
+                          <th className="px-5 py-3 font-medium">Animal</th>
+                          <th className="px-5 py-3 font-medium">Services</th>
+                          <th className="px-5 py-3 font-medium">Staff</th>
+                          <th className="px-5 py-3 font-medium">Payment</th>
+                          <th className="px-5 py-3 font-medium text-right">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {[...filtered].reverse().map(tx => (
+                          <tr key={tx.id} className="hover:bg-gray-50/50">
+                            <td className="px-5 py-3 text-muted-foreground whitespace-nowrap">
+                              {new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(tx.timestamp))}
+                            </td>
+                            <td className="px-5 py-3">{tx.animalType || "—"}</td>
+                            <td className="px-5 py-3">
+                              <div className="flex flex-wrap gap-1">
+                                {tx.services.map(s => (
+                                  <span key={s.id} className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded-full font-medium">
+                                    {s.quantity > 1 ? `${s.quantity}× ` : ""}{s.name}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="px-5 py-3 whitespace-nowrap">{tx.assignedStaff || "—"}</td>
+                            <td className="px-5 py-3">
+                              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${tx.paymentMethod === "online" ? "bg-blue-100 text-blue-700" : "bg-yellow-100 text-yellow-700"}`}>
+                                {tx.paymentMethod === "online" ? "Online" : "Cashier"}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3 text-right font-semibold">{formatPrice(tx.total)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* Master Service tab */}
+        {tab === "master-service" && (
+          <div className="flex-1 overflow-y-auto px-8 py-6">
+            <div className="max-w-2xl mx-auto">
+              <div className="bg-white rounded-2xl border overflow-hidden">
+                <div className="px-6 py-4 border-b flex items-center justify-between">
+                  <h3 className="font-semibold text-lg flex items-center gap-2">
+                    <Wrench className="w-5 h-5 text-primary" /> Service Prices
+                  </h3>
+                  <button
+                    onClick={saveServicePrices}
+                    className={`flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold transition-all ${priceSaved ? "bg-green-500 text-white" : "bg-primary text-white hover:bg-primary/90"}`}
+                  >
+                    {priceSaved ? <><CheckCircle2 className="w-4 h-4" /> Saved!</> : "Save Prices"}
+                  </button>
+                </div>
+                <div className="divide-y">
+                  {services.map(s => (
+                    <div key={s.id} className="flex items-center justify-between px-6 py-4 hover:bg-gray-50/50">
+                      <div className="flex-1 min-w-0 mr-4">
+                        <div className="font-medium truncate">{s.name}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {s.availableFor.join(", ")} {s.isPerNight ? "· per night" : ""}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-sm text-muted-foreground">{currency.symbol}</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={editPrices[s.id] ?? String(s.price)}
+                          onChange={e => setEditPrices(prev => ({ ...prev, [s.id]: e.target.value }))}
+                          className="w-28 border rounded-lg px-3 py-1.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Master Value tab */}
+        {tab === "master-value" && (
+          <div className="flex-1 overflow-y-auto px-8 py-6">
+            <div className="max-w-lg mx-auto space-y-6">
+              {/* Tax rate */}
+              <div className="bg-white rounded-2xl border p-6">
+                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                  <DollarSign className="w-5 h-5 text-primary" /> Tax Rate
+                </h3>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    value={editTax}
+                    onChange={e => setEditTax(e.target.value)}
+                    className="w-32 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  />
+                  <span className="text-sm text-muted-foreground font-medium">% per transaction</span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-2">Current active rate: {(taxRate * 100).toFixed(1)}%</p>
+              </div>
+
+              {/* Cashier credentials */}
+              <div className="bg-white rounded-2xl border p-6">
+                <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                  <Settings className="w-5 h-5 text-primary" /> Cashier Login Credentials
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground block mb-1">Username</label>
+                    <input
+                      type="text"
+                      value={editUsername}
+                      onChange={e => setEditUsername(e.target.value)}
+                      className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground block mb-1">Password</label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={editPassword}
+                        onChange={e => setEditPassword(e.target.value)}
+                        className="w-full border rounded-lg px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(v => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={saveMasterValue}
+                className={`w-full py-3 rounded-xl text-sm font-semibold transition-all ${valueSaved ? "bg-green-500 text-white" : "bg-primary text-white hover:bg-primary/90"}`}
+              >
+                {valueSaved ? "✓ Settings Saved!" : "Save Settings"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   };
@@ -1165,7 +1435,7 @@ export default function App() {
             {/* Cashier button bottom left */}
             <button
               data-testid="button-open-cashier"
-              onClick={() => setStep("cashier")}
+              onClick={() => setStep("cashier-login")}
               className="absolute bottom-6 left-6 flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-500 hover:text-primary hover:bg-primary/5 rounded-xl border border-transparent hover:border-primary/20 transition-all z-50"
               title="Cashier Dashboard"
             >
@@ -1577,6 +1847,12 @@ export default function App() {
         {step === "admin" && (
           <motion.div key="admin" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full h-full max-h-screen overflow-y-auto bg-background absolute inset-0 z-50 p-6">
             <AdminPanel />
+          </motion.div>
+        )}
+
+        {step === "cashier-login" && (
+          <motion.div key="cashier-login" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} className="w-full h-full bg-background absolute inset-0 z-50 flex items-center justify-center">
+            <CashierLoginScreen />
           </motion.div>
         )}
 
